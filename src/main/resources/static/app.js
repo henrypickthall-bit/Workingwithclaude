@@ -13,6 +13,7 @@
   var DEFAULT_PRESET_DAYS = 30;
   var LATE_LIMIT = 20;
   var SVG_NS = 'http://www.w3.org/2000/svg';
+  var THEME_KEY = 'ops-dashboard-theme';
 
   // ---------- API client ----------
 
@@ -102,12 +103,18 @@
     return Math.round((parseIso(iso) - parseIso(today)) / 86400000);
   }
 
+  /** Dark unless "light" was stored; the OS colour scheme is deliberately ignored. */
+  function resolveTheme(stored) {
+    return stored === 'light' ? 'light' : 'dark';
+  }
+
   // ---------- App ----------
 
   function initApp(document, fetchImpl) {
     var api = createApi(fetchImpl);
 
     var els = {
+      themeToggle: document.getElementById('theme-toggle'),
       status: document.getElementById('status-line'),
       form: document.getElementById('range-form'),
       from: document.getElementById('range-from'),
@@ -126,6 +133,7 @@
     };
 
     var state = {
+      theme: null,
       today: null,
       from: null,
       to: null,
@@ -287,6 +295,44 @@
       });
     }
 
+    // ---------- Theme ----------
+
+    // localStorage can throw (blocked storage, some private modes); the theme then lasts the session only.
+    function readStoredTheme() {
+      try {
+        return root.localStorage.getItem(THEME_KEY);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function storeTheme(theme) {
+      try {
+        root.localStorage.setItem(THEME_KEY, theme);
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    function applyTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      var next = theme === 'dark' ? 'light' : 'dark';
+      els.themeToggle.textContent = next === 'light' ? 'Light theme' : 'Dark theme';
+      els.themeToggle.setAttribute('aria-label', 'Switch to ' + next + ' theme');
+    }
+
+    function setTheme(theme) {
+      applyTheme(resolveTheme(theme));
+      storeTheme(state.theme);
+    }
+
+    applyTheme(resolveTheme(readStoredTheme()));
+
+    els.themeToggle.addEventListener('click', function () {
+      setTheme(state.theme === 'dark' ? 'light' : 'dark');
+    });
+
     // ---------- Loading ----------
 
     function load(from, to) {
@@ -359,6 +405,7 @@
       state: state,
       load: load,
       selectPreset: selectPreset,
+      setTheme: setTheme,
       api: api
     };
   }
@@ -372,7 +419,8 @@
     formatMoney: formatMoney,
     barWidths: barWidths,
     applyPreset: applyPreset,
-    daysUntil: daysUntil
+    daysUntil: daysUntil,
+    resolveTheme: resolveTheme
   };
 
   if (typeof module !== 'undefined') {
